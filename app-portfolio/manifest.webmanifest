@@ -1,0 +1,20 @@
+{
+  "name": "Portfólio de Cervejas · Coca-Cola Bandeirantes",
+  "short_name": "Cervejas",
+  "description": "Portfólio comercial de cervejas: códigos, embalagens, caixaria, paletização e execução em gôndola.",
+  "lang": "pt-BR",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0C0B0A",
+  "theme_color": "#0C0B0A",
+  "icons": [
+    { "src": "icone-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icone-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icone-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Execução em gôndola", "short_name": "Execução", "url": "./#execucao", "icons": [{ "src": "icone-192.png", "sizes": "192x192" }] }
+  ]
+}

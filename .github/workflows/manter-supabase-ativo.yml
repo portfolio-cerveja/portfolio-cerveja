@@ -1,0 +1,55 @@
+# Robô que mantém o Supabase (plano grátis) ativo.
+# O plano grátis pausa o projeto depois de 7 dias sem uso. Este robô consulta
+# o banco todo dia. Usa só a chave pública (a mesma que já está no site).
+#
+# Ele também grava uma linha num arquivo 1 vez por mês, porque o GitHub
+# desliga robôs agendados em repositórios sem nenhuma atividade por 60 dias.
+
+name: Manter o Supabase ativo
+
+on:
+  schedule:
+    - cron: '17 11 * * *'   # todo dia às 08:17 (horário de Brasília)
+  workflow_dispatch:         # botão "Run workflow" para testar na hora
+
+permissions:
+  contents: write
+
+jobs:
+  consultar:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Consultar o banco
+        env:
+          SUPABASE_URL: https://twrrbjuikpfrovxjhgxd.supabase.co
+          SUPABASE_KEY: sb_publishable_K2AWkI69yq_meL2crlI4_Q_ywNLnC1T
+        run: |
+          for tentativa in 1 2 3; do
+            codigo=$(curl -sS -o resposta.json -w '%{http_code}' \
+              "$SUPABASE_URL/rest/v1/portfolio_produtos?select=codigo&limit=1" \
+              -H "apikey: $SUPABASE_KEY") || codigo=000
+            echo "Tentativa $tentativa: resposta HTTP $codigo"
+            if [ "$codigo" = "200" ]; then
+              echo "Banco ativo. Resposta: $(cat resposta.json)"
+              exit 0
+            fi
+            sleep 30
+          done
+          echo "::error::O banco não respondeu. Veja no Supabase se o projeto está pausado (Restore project)."
+          exit 1
+
+      - name: Baixar o repositório
+        uses: actions/checkout@v4
+
+      - name: Manter o repositório ativo (1 vez por mês)
+        run: |
+          if [ "$(date -u +%d)" = "01" ] || [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            date -u +"Última consulta ao banco: %Y-%m-%d %H:%M UTC" > .github/ultima-consulta.txt
+            git config user.name "github-actions[bot]"
+            git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+            git add .github/ultima-consulta.txt
+            git commit -m "Robô: manter o repositório ativo" || echo "Nada para gravar"
+            git push
+          else
+            echo "Hoje não precisa gravar nada no repositório."
+          fi

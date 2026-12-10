@@ -8,6 +8,16 @@
 <script>
   try { var t = localStorage.getItem('portfolio-tema'); if (t === 'dark' || t === 'light') document.documentElement.setAttribute('data-theme', t); } catch (e) {}
 </script>
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Coca-Cola Bandeirantes">
+<meta property="og:title" content="Portfólio de Cervejas · Coca-Cola Bandeirantes">
+<meta property="og:description" content="Códigos, embalagens, caixaria e paletização de cada cerveja do portfólio.">
+<meta property="og:url" content="https://portfolio-cerveja.github.io/portfolio-cerveja/">
+<meta property="og:image" content="https://portfolio-cerveja.github.io/portfolio-cerveja/og-imagem.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:locale" content="pt_BR">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#0C0B0A">
 <link rel="icon" type="image/png" sizes="192x192" href="icone-192.png">
@@ -61,6 +71,8 @@ a{color:inherit}
 .marca-topo .pt{width:7px;height:7px;border-radius:50%;background:var(--accent);align-self:center}
 .abas{display:flex;gap:4px;margin-left:auto;overflow-x:auto;scrollbar-width:none}
 .abas::-webkit-scrollbar{display:none}
+.abas{--fe:0px;--fd:0px;-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 var(--fe),#000 calc(100% - var(--fd)),transparent 100%);mask-image:linear-gradient(90deg,transparent 0,#000 var(--fe),#000 calc(100% - var(--fd)),transparent 100%)}
+.abas.mais-esq{--fe:36px}.abas.mais-dir{--fd:48px}
 .aba{display:flex;align-items:center;gap:8px;padding:8px 14px;border-radius:999px;text-decoration:none;font-size:14px;
   font-weight:500;color:var(--ink2);white-space:nowrap;border:1px solid transparent;transition:background .2s,border-color .2s,color .2s}
 .aba:hover{background:var(--bg2)}
@@ -344,7 +356,6 @@ body.vista-exec .execucao{display:block}
   .card h4{font-size:18px}
   .emb{font-size:12px}
   .specs{grid-template-columns:1fr 1fr;gap:6px}
-  .specs div:nth-child(3){display:none}
   .specs dd{font-size:13px}
   .categoria{font-size:24px}
   .ficha{padding:0;align-items:flex-end}
@@ -539,16 +550,43 @@ const norm = s => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowe
 const fmt = v => typeof v === 'number' ? v.toLocaleString('pt-BR') : (v ?? '');
 const volNum = p => parseFloat(String(p.info?.volume ?? '').replace(',', '.')) || 0;
 const fotoDe = p => p.foto_url || FOTOS[p.codigo] || '';
+/* foto rápida: começa com a cópia do arquivo e troca pela do banco quando ela já estiver baixada */
+const HD = new Set();
+const srcFoto = p => {
+  const u = p.foto_url, b = FOTOS[p.codigo];
+  if (!u || !b || HD.has(u)) return `src="${esc(u || b || '')}"`;
+  return `src="${b}" data-hd="${esc(u)}"`;
+};
+const baixando = new Map();
+function sobeHD(){
+  document.querySelectorAll('img[data-hd]').forEach(im => {
+    const u = im.dataset.hd;
+    if (HD.has(u)) { im.src = u; im.removeAttribute('data-hd'); return; }
+    if (baixando.has(u)) return;
+    const pre = new Image(); baixando.set(u, pre);
+    pre.onload = () => { HD.add(u); baixando.delete(u);
+      document.querySelectorAll('img[data-hd]').forEach(x => { if (x.dataset.hd === u){ x.src = u; x.removeAttribute('data-hd'); } }); };
+    pre.onerror = () => baixando.delete(u);
+    pre.src = u;
+  });
+}
+new MutationObserver(() => { clearTimeout(window.__hd); window.__hd = setTimeout(sobeHD, 30); })
+  .observe(document.documentElement, {childList:true, subtree:true});
 const catIdx = c => { const i = CFG.categorias_ordem.indexOf(c); return i < 0 ? 999 : i; };
 const ICON_EXEC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 3.5v17M20.5 3.5v17M3.5 11h17M3.5 19h17"/><path d="M7 11V7.5M10 11V6.5M13 11V8M16.5 11V6.5"/></svg>';
 const ehBuscaExec = q => /execu|gondol|planogram|prateleira|exposi/.test(norm(q));
 const naGondola = cod => (CFG.gondolas||[]).some(g => g.prateleiras.some(pr => pr.some(b => b.itens.includes(cod))));
 
-/* ---- enquadramento: mesma escala e mesmo chão para todos ---- */
+/* ---- enquadramento: mesma escala dentro de cada embalagem e mesmo chão para todos ---- */
+function refCat(p){
+  let m = 0;
+  for (const q of TODOS) if (q.categoria === p.categoria) m = Math.max(m, Number(q.altura_cm) || 0);
+  return m ? 0.6 * m + 0.4 * CFG.altura_ref : CFG.altura_ref;   // meio-termo: latas maiores, sem encostar no topo
+}
 function enquadra(p, util){            // util = % da altura do palco que a peça de referência ocupa
   const alt = Number(p.altura_cm) || CFG.altura_padrao;
   const m = p.foto_meta || {w:1,h:2};
-  const lh = Math.min(1, alt / CFG.altura_ref) * util;        // % da altura do palco
+  const lh = Math.min(1, alt / refCat(p)) * util;             // % da altura do palco
   const lw = lh * (m.w / m.h);                                  // % da largura (palco quadrado)
   return `--lh:${lh.toFixed(2)}%;--lw:${lw.toFixed(2)}%`;
 }
@@ -557,7 +595,7 @@ function palco(p, util, extra=''){
   const src = fotoDe(p);
   const tag = (p.tags||[]).includes('Sem álcool') ? '<span class="selo">Sem álcool</span>' : '';
   const img = src
-    ? `<span class="sombra"></span><img src="${src}" data-cod="${esc(p.codigo)}" alt="${esc(p.nome)}" loading="lazy" decoding="async">`
+    ? `<span class="sombra"></span><img ${srcFoto(p)} data-cod="${esc(p.codigo)}" alt="${esc(p.nome)}" loading="lazy" decoding="async">`
     : `<span class="sem-foto">${esc((p.marca||p.nome||'?').slice(0,1))}</span>`;
   return `<div class="palco" style="${enquadra(p, util)}">${extra}${tag}${img}</div>`;
 }
@@ -609,7 +647,7 @@ function capa(){
   const dest = PRODUTOS.filter(p => p.destaque && fotoDe(p)).sort((a,b)=>(SEC[a.secao]?.i??9)-(SEC[b.secao]?.i??9) || a.ordem-b.ordem);
   $('#prateleira').innerHTML = dest.map(p =>
     `<button class="prat-item" type="button" data-cod="${esc(p.codigo)}" data-nome="${esc(p.nome)}" style="--alt:${Number(p.altura_cm)||CFG.altura_padrao}">
-      <img src="${fotoDe(p)}" data-cod="${esc(p.codigo)}" alt="${esc(p.nome)}"></button>`).join('');
+      <img ${srcFoto(p)} data-cod="${esc(p.codigo)}" alt="${esc(p.nome)}"></button>`).join('');
   ajustaPrateleira();
 }
 /* a prateleira usa a mesma escala real (cm) para todos e encolhe para caber na largura */
@@ -690,8 +728,18 @@ function render(){
     return `<a class="aba${n?'':' vazia'}" href="#sec-${s.id}" data-sec="${s.id}" style="--c:${s.cor}"><span class="dot"></span>${esc(s.nome)}<span class="n">${n}</span></a>`;
   }).join('') + ((CFG.gondolas||[]).length ? `<span class="aba-sep"></span><a class="aba aba-exec${vista==='exec'?' ativa':''}" href="#execucao" data-vista="exec">${ICON_EXEC}Execução</a>` : '');
   observa();
+  bordaAbas();
 }
 
+/* ---- bordas das abas: mostra que há mais abas para o lado ---- */
+function bordaAbas(){
+  const b = $('#abas'); if (!b) return;
+  const max = b.scrollWidth - b.clientWidth;
+  b.classList.toggle('mais-esq', max > 4 && b.scrollLeft > 4);
+  b.classList.toggle('mais-dir', max > 4 && b.scrollLeft < max - 4);
+}
+$('#abas').addEventListener('scroll', bordaAbas, {passive:true});
+window.addEventListener('resize', bordaAbas);
 /* ---- aba ativa conforme a rolagem ---- */
 function centraAba(){
   const box = $('#abas'), at = box.querySelector('.aba.ativa');
@@ -786,7 +834,7 @@ function gondolas(){
       return `<div class="gond-bloco"><span class="gond-marca">${esc(b.marca)}</span><div class="gond-linha">${itens.map(p => `
         <button class="gond-item" type="button" data-cod="${esc(p.codigo)}" style="--alt:${Number(p.altura_cm)||CFG.altura_padrao}" title="${esc(p.nome)} · Cód. ${esc(p.codigo)}">
           <span class="gond-ordem">${++n}</span>
-          <img src="${fotoDe(p)}" data-cod="${esc(p.codigo)}" alt="${esc(p.nome)}" loading="lazy">
+          <img ${srcFoto(p)} data-cod="${esc(p.codigo)}" alt="${esc(p.nome)}" loading="lazy">
           <span class="gond-vol">${esc(p.info?.volume || '')}</span>
         </button>`).join('')}</div></div>`;
     }).join('')}</div>`).join('');
